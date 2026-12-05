@@ -15,13 +15,18 @@ name: Bike price monitor
 
 on:
   schedule:
-    # Twice daily: 9:00 AM and 5:00 PM Sydney time.
-    # GitHub cron is UTC; Sydney is UTC+11 during daylight saving (Oct-Apr),
-    # so 9am/5pm AEDT = 22:00/06:00 UTC. When daylight saving ends in April
-    # (Sydney -> UTC+10), runs shift to 10am/6pm local — adjust then if needed.
-    # Note: GitHub only fires schedules from the DEFAULT branch (main), and
-    # scheduled runs can be delayed up to ~30-60 min during peak load.
-    - cron: "0 6,22 * * *"
+    # All times UTC; Sydney is UTC+11 during daylight saving (Oct-Apr).
+    # 9:00 AM Sydney every day (22:00 UTC):
+    - cron: "0 22 * * *"
+    # 5:00 PM Sydney Monday-Saturday (06:00 UTC):
+    - cron: "0 6 * * 1-6"
+    # 5:00 PM Sydney SUNDAY (06:00 UTC) — same checks, PLUS the quiet-week
+    # summary message if no price/stock changes were recorded that week:
+    - cron: "0 6 * * 0"
+    # When daylight saving ends in April (Sydney -> UTC+10) all runs shift
+    # one hour later local time — adjust then if needed. GitHub only fires
+    # schedules from the DEFAULT branch (main), and runs can be delayed
+    # up to ~30-60 min during peak load.
   workflow_dispatch:            # adds a manual "Run workflow" button in the Actions tab
 
 permissions:
@@ -77,7 +82,11 @@ jobs:
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
             echo "::warning::Telegram secrets are not set — checks will run but no alerts can be sent. Add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID under Settings -> Secrets and variables -> Actions."
           fi
-          python cube_agree_price_monitor.py --once
+          if [ "${{ github.event.schedule }}" = "0 6 * * 0" ]; then
+            python cube_agree_price_monitor.py --once --weekly-report
+          else
+            python cube_agree_price_monitor.py --once
+          fi
 
       - name: Commit updated price state
         if: always()
