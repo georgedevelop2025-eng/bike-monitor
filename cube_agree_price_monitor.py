@@ -64,7 +64,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import requests
@@ -110,16 +110,17 @@ SITES = [
         # Variant titles on 99 Bikes use Cube cm sizes, e.g. "53" / "53 cm".
         "size_labels": ["53"],
     },
-    {
-        "name": "Bike Zone Fitzroy (AU)",
-        # Variants are titled "WHITE/BLACK / SM" etc. — Cube road sizing maps
-        # SM to frame size 53, so match both labels.
-        "url": "https://www.bikezonefitzroy.com.au/products/26-agree-c-62",
-        "currency": "AUD",
-        "type": "shopify",
-        "shopify_handle": "26-agree-c-62",
-        "size_labels": ["53", "sm"],
-    },
+    # Bike Zone Fitzroy REMOVED Dec 2026: they delisted the Agree C:62 Race
+    # entirely (product URL now 404s; only Pro/ONE trims remain). If they
+    # relist it, re-add with the new handle:
+    # {
+    #     "name": "Bike Zone Fitzroy (AU)",
+    #     "url": "https://www.bikezonefitzroy.com.au/products/<HANDLE>",
+    #     "currency": "AUD",
+    #     "type": "shopify",
+    #     "shopify_handle": "<HANDLE>",
+    #     "size_labels": ["53", "sm"],
+    # },
     {
         "name": "Valhalla Cyclery (AU)",
         # glacier'n'black; their SKUs encode the size (CURE1263000050 = sz 50),
@@ -534,7 +535,17 @@ def check_site(site: dict, state: dict, now: str) -> None:
         header = "Cube Agree C:62 Race 2026 (white, size 53)"
         send_telegram(f"{header}\n{name}\n" + "\n".join(messages) + f"\n{url}")
 
+    # Record genuine changes (not baselines) for the weekly quiet-week summary
+    price_changed = old_price is not None and abs(price - old_price) > 0.005
+    avail_changed = (availability is not None and old_avail is not None
+                     and availability != old_avail)
+    if price_changed or avail_changed:
+        state.setdefault("changes", []).append(
+            {"ts": now, "site": name, "detail": "; ".join(messages)})
+        state["changes"] = state["changes"][-500:]   # cap growth
+
     state["sites"][url] = {
+        "name": name,
         "price": price, "currency": currency, "availability": availability,
         "checked_at": now, "error": None,
     }
@@ -543,13 +554,44 @@ def check_site(site: dict, state: dict, now: str) -> None:
     state["history"] = state["history"][-2000:]     # cap history growth
 
 
-def run_once() -> None:
+WEEKLY_REPORT_WINDOW_DAYS = 7
+
+
+def send_weekly_report(state: dict, now: str) -> bool:
+    """Sunday 5pm heartbeat: sent only when NO price/stock changes were
+    recorded in the last 7 days. Returns True if the summary was sent."""
+    cutoff = (datetime.fromisoformat(now) - timedelta(days=WEEKLY_REPORT_WINDOW_DAYS)).isoformat()
+    recent = [c for c in state.get("changes", []) if c.get("ts", "") >= cutoff]
+    if recent:
+        logging.info("Weekly report skipped — %d change(s) recorded in the last %d days.",
+                     len(recent), WEEKLY_REPORT_WINDOW_DAYS)
+        return False
+    lines = []
+    for url, s in state["sites"].items():
+        if s.get("price"):
+            line = f"{s.get('name', url)}: {fmt_price(s['price'], s.get('currency', 'AUD'))}"
+            if s.get("availability"):
+                line += f" | size 53: {s['availability']}"
+            lines.append(line)
+    body = "\n".join(lines) if lines else "(no data collected yet)"
+    send_telegram(
+        "Weekly update — Cube Agree C:62 Race 2026 (white, size 53)\n"
+        f"No price or stock changes in the last {WEEKLY_REPORT_WINDOW_DAYS} days.\n\n"
+        "Current listings:\n" + body)
+    return True
+
+
+def run_once(send_weekly: bool = False) -> None:
     state = load_state()
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     for site in SITES:
         check_site(site, state, now)
         time.sleep(3)                   # be polite — and stay under Shopify rate limits
     save_state(state)
+    if send_weekly:
+        # Runs AFTER the checks so a change found in this same run
+        # correctly suppresses the quiet-week summary.
+        send_weekly_report(state, now)
 
 
 # --------------------------------------------------------------------------
@@ -560,6 +602,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Cube Agree C:62 Race 2026 price monitor (AU)")
     parser.add_argument("--once", action="store_true",
                         help="run a single check pass (use this with cron)")
+    parser.add_argument("--weekly-report", action="store_true",
+                        help="after checking, send the Sunday quiet-week summary "
+                             "if no changes were recorded in the last 7 days "
+                             "(schedule this for Sunday 5pm)")
     parser.add_argument("--interval", type=int, default=CHECK_INTERVAL_MINUTES,
                         help="loop interval in minutes (default %(default)s)")
     parser.add_argument("--test-telegram", action="store_true",
@@ -592,8 +638,8 @@ def main() -> None:
             time.sleep(3)
         return
 
-    if args.once:
-        run_once()
+    if args.once or args.weekly_report:
+        run_once(send_weekly=args.weekly_report)
         if _TELEGRAM_FAILURES:
             sys.exit("ERROR: one or more Telegram messages could not be delivered "
                      "— check TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID "
