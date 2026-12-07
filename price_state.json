@@ -5,15 +5,15 @@
       "price": 5999.0,
       "currency": "AUD",
       "availability": "SM: in stock",
-      "checked_at": "2026-12-06T15:30:23+00:00",
+      "checked_at": "2026-12-07T03:10:25+00:00",
       "error": null
     },
     "https://valhallacyclery.com.au/products/agree-c-62-race-cube-bikes": {
       "name": "Valhalla Cyclery (AU)",
       "price": 4950.0,
       "currency": "AUD",
-      "availability": "53cm / Gold Coast Showroom - Pickup/Immediate Shipping: in stock; 53cm / Supplier Warehouse - Allow 3-5 Days Shipping: sold out",
-      "checked_at": "2026-12-06T15:30:23+00:00",
+      "availability": "53cm / Gold Coast Showroom - Pickup/Immediate Shipping: sold out; 53cm / Supplier Warehouse - Allow 3-5 Days Shipping: sold out",
+      "checked_at": "2026-12-07T03:10:25+00:00",
       "error": null
     }
   },
@@ -41,6 +41,25 @@
       "site": "Valhalla Cyclery (AU)",
       "price": 4950.0,
       "availability": "53cm / Gold Coast Showroom - Pickup/Immediate Shipping: in stock; 53cm / Supplier Warehouse - Allow 3-5 Days Shipping: sold out"
+    },
+    {
+      "ts": "2026-12-07T03:10:25+00:00",
+      "site": "99 Bikes (AU)",
+      "price": 5999.0,
+      "availability": "SM: in stock"
+    },
+    {
+      "ts": "2026-12-07T03:10:25+00:00",
+      "site": "Valhalla Cyclery (AU)",
+      "price": 4950.0,
+      "availability": "53cm / Gold Coast Showroom - Pickup/Immediate Shipping: sold out; 53cm / Supplier Warehouse - Allow 3-5 Days Shipping: sold out"
+    }
+  ],
+  "changes": [
+    {
+      "ts": "2026-12-07T03:10:25+00:00",
+      "site": "Valhalla Cyclery (AU)",
+      "detail": "Size 53 status changed:\n  was: 53cm / Gold Coast Showroom - Pickup/Immediate Shipping: in stock; 53cm / Supplier Warehouse - Allow 3-5 Days Shipping: sold out\n  now: 53cm / Gold Coast Showroom - Pickup/Immediate Shipping: sold out; 53cm / Supplier Warehouse - Allow 3-5 Days Shipping: sold out"
     }
   ]
 }
